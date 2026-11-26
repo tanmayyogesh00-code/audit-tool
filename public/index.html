@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website Audit Tool</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  :root{
+    --bg:#f7f6f2; --panel:#ffffff; --fg:#141414; --muted:#6b6b6b;
+    --line:#e6e4dc; --accent:#2a5d3f; --accent-soft:#e3ece5;
+    --good:#2a7a4a; --warn:#b47a1a; --bad:#b4332a;
+    --good-bg:#e4efe6; --warn-bg:#f6ecd9; --bad-bg:#f6e0dc;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --sans:"Inter",system-ui,sans-serif;
+    --display:"Space Grotesk",system-ui,sans-serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#141512; --panel:#1d1e1b; --fg:#ececea; --muted:#9a9a93;
+      --line:#2b2c28; --accent:#8bc4a1; --accent-soft:#1f2b23;
+      --good:#8bc4a1; --warn:#d8b36a; --bad:#e08a7d;
+      --good-bg:#1f2b23; --warn-bg:#2d2518; --bad-bg:#2d1d1a;
+      color-scheme:dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#141512; --panel:#1d1e1b; --fg:#ececea; --muted:#9a9a93;
+    --line:#2b2c28; --accent:#8bc4a1; --accent-soft:#1f2b23;
+    --good:#8bc4a1; --warn:#d8b36a; --bad:#e08a7d;
+    --good-bg:#1f2b23; --warn-bg:#2d2518; --bad-bg:#2d1d1a;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);line-height:1.5;}
+  .wrap{max-width:1080px;margin:0 auto;padding:2.5rem 20px 4rem;}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:2rem;}
+  h1{font-family:var(--display);font-weight:700;font-size:clamp(1.6rem,3.2vw,2.3rem);margin:0;letter-spacing:-0.01em;}
+  .tag{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1.25rem;}
+  label{display:block;font-weight:600;font-size:.85rem;margin-bottom:.4rem;}
+  .hint{font-size:.78rem;color:var(--muted);margin:.25rem 0 .6rem;}
+  input[type=text],textarea{width:100%;border:1px solid var(--line);
+    background:var(--bg);color:var(--fg);border-radius:8px;padding:.6rem .7rem;font-family:var(--sans);font-size:.9rem;}
+  textarea{font-family:var(--mono);font-size:.78rem;min-height:140px;resize:vertical;}
+  .row{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.8rem;}
+  button{font-family:var(--sans);font-weight:600;font-size:.88rem;border-radius:8px;
+    border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:.55rem 1rem;cursor:pointer;}
+  button.primary{background:var(--accent);color:#fff;border-color:transparent;}
+  button:hover{border-color:var(--accent);}
+  button:disabled{opacity:.5;cursor:not-allowed;}
+  .status{margin-top:.8rem;font-size:.85rem;color:var(--muted);min-height:1.2em;}
+  .status.err{color:var(--bad);}
+  details{margin-top:1rem;}
+  details summary{cursor:pointer;font-size:.85rem;color:var(--muted);}
+  .score-row{display:grid;grid-template-columns:auto 1fr;gap:1.5rem;align-items:center;margin-top:1.5rem;}
+  @media(max-width:520px){.score-row{grid-template-columns:1fr;}}
+  .ring{position:relative;width:120px;height:120px;}
+  .ring svg{width:100%;height:100%;transform:rotate(-90deg);}
+  .ring .track{fill:none;stroke:var(--line);stroke-width:10;}
+  .ring .fg{fill:none;stroke:var(--accent);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .6s;}
+  .ring .num{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:2rem;font-variant-numeric:tabular-nums;}
+  .breakdown{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.6rem;}
+  .mini{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;}
+  .mini .k{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+  .mini .v{font-family:var(--display);font-weight:600;font-size:1.2rem;font-variant-numeric:tabular-nums;}
+  section.group{margin-top:2rem;}
+  section.group>h2{font-family:var(--display);font-weight:600;font-size:1.1rem;margin:0 0 .8rem;display:flex;align-items:baseline;gap:.6rem;}
+  section.group>h2 .count{font-size:.78rem;color:var(--muted);font-weight:400;font-family:var(--sans);}
+  .check{display:grid;grid-template-columns:auto 1fr;gap:.9rem;padding:.9rem 1rem;border:1px solid var(--line);
+    background:var(--panel);border-radius:8px;margin-bottom:.5rem;}
+  .badge{min-width:60px;text-align:center;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+    border-radius:999px;padding:.25rem .55rem;align-self:start;}
+  .badge.pass{color:var(--good);background:var(--good-bg);}
+  .badge.warn{color:var(--warn);background:var(--warn-bg);}
+  .badge.fail{color:var(--bad);background:var(--bad-bg);}
+  .check h3{margin:0;font-size:.95rem;font-weight:600;}
+  .check p{margin:.25rem 0 0;color:var(--muted);font-size:.85rem;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Website Audit Tool</h1>
+      <div class="tag">SEO · Accessibility · Best practices</div>
+    </div>
+    <button id="themeBtn">Toggle theme</button>
+  </header>
+
+  <div class="card">
+    <label for="url">URL to audit</label>
+    <input id="url" type="text" placeholder="https://example.com" value="https://example.com" />
+
+    <div class="row">
+      <button class="primary" id="fetchBtn">Fetch &amp; analyze</button>
+      <button id="runBtn">Analyze pasted HTML</button>
+    </div>
+    <div id="status" class="status"></div>
+
+    <details>
+      <summary>Or paste HTML manually</summary>
+      <textarea id="html" placeholder="&lt;!doctype html&gt;..." style="margin-top:.6rem;"></textarea>
+    </details>
+  </div>
+
+  <div id="results"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+// ---------------- CHECKS ----------------
+function parse(html){ return new DOMParser().parseFromString(html, "text/html"); }
+
+function seoChecks(doc){
+  const out = [];
+  const title = doc.querySelector("title");
+  if(!title || !title.textContent.trim()) out.push({s:"fail",t:"Missing <title> tag",d:"Every page needs a title."});
+  else {
+    const len = title.textContent.trim().length;
+    if(len < 20) out.push({s:"warn",t:"Title is short",d:`${len} chars. Aim for 50–60.`});
+    else if(len > 65) out.push({s:"warn",t:"Title is long",d:`${len} chars. Google cuts off after ~60.`});
+    else out.push({s:"pass",t:"Title length is good",d:`${len} characters.`});
+  }
+
+  const md = doc.querySelector('meta[name="description"]');
+  if(!md) out.push({s:"fail",t:"Missing meta description",d:"Add one so Google has a snippet."});
+  else {
+    const len = (md.getAttribute("content")||"").trim().length;
+    if(len === 0) out.push({s:"fail",t:"Empty meta description",d:"The tag exists but is empty."});
+    else if(len < 70) out.push({s:"warn",t:"Meta description is short",d:`${len} chars. Aim for 150–160.`});
+    else if(len > 170) out.push({s:"warn",t:"Meta description is long",d:`${len} chars.`});
+    else out.push({s:"pass",t:"Meta description length is good",d:`${len} characters.`});
+  }
+
+  const h1s = doc.querySelectorAll("h1");
+  if(h1s.length === 0) out.push({s:"fail",t:"No <h1> on page",d:"Every page should have exactly one."});
+  else if(h1s.length > 1) out.push({s:"warn",t:`${h1s.length} <h1> tags`,d:"Use only one."});
+  else out.push({s:"pass",t:"Exactly one <h1>",d:`"${h1s[0].textContent.trim().slice(0,60)}"`});
+
+  const vp = doc.querySelector('meta[name="viewport"]');
+  if(!vp) out.push({s:"fail",t:"No viewport meta",d:"Mobile layout will break."});
+  else out.push({s:"pass",t:"Viewport meta set",d:"Mobile-friendly."});
+
+  const canon = doc.querySelector('link[rel="canonical"]');
+  if(!canon) out.push({s:"warn",t:"No canonical URL",d:"Add <link rel=\"canonical\">."});
+  else out.push({s:"pass",t:"Canonical URL set",d:canon.getAttribute("href")});
+
+  const og = doc.querySelector('meta[property="og:title"]');
+  if(!og) out.push({s:"warn",t:"No Open Graph tags",d:"Add og:title/description/image for social previews."});
+  else out.push({s:"pass",t:"Open Graph title set",d:"Social previews work."});
+
+  const html = doc.querySelector("html");
+  const lang = html && html.getAttribute("lang");
+  if(!lang) out.push({s:"warn",t:"No lang on <html>",d:"Add lang=\"en\"."});
+  else out.push({s:"pass",t:`Language "${lang}"`,d:"Good."});
+
+  const robots = doc.querySelector('meta[name="robots"]');
+  const content = robots && (robots.getAttribute("content")||"").toLowerCase();
+  if(content && /noindex/.test(content)) out.push({s:"fail",t:"Page is noindex",d:"Google won't show this page."});
+  else out.push({s:"pass",t:"Page is crawlable",d:"No noindex."});
+
+  const jsonld = doc.querySelectorAll('script[type="application/ld+json"]');
+  if(jsonld.length === 0) out.push({s:"warn",t:"No structured data",d:"Add JSON-LD for rich results."});
+  else out.push({s:"pass",t:`${jsonld.length} JSON-LD block(s)`,d:"Rich results possible."});
+
+  const tw = doc.querySelector('meta[name="twitter:card"]');
+  if(!tw) out.push({s:"warn",t:"No Twitter Card",d:"Add twitter:card for X previews."});
+  else out.push({s:"pass",t:"Twitter Card set",d:`type: ${tw.getAttribute("content")}`});
+
+  const headings = Array.from(doc.querySelectorAll("h1,h2,h3,h4,h5,h6"));
+  const levels = headings.map(h => +h.tagName[1]);
+  let skipped = null;
+  for(let i=1; i<levels.length; i++){
+    if(levels[i] > levels[i-1] + 1){ skipped = {from:levels[i-1], to:levels[i]}; break; }
+  }
+  if(headings.length === 0) out.push({s:"warn",t:"No headings",d:"Use h1–h6 to structure content."});
+  else if(skipped) out.push({s:"warn",t:`Headings skip h${skipped.from} → h${skipped.to}`,d:"Don't skip levels."});
+  else out.push({s:"pass",t:"Heading hierarchy is clean",d:`${headings.length} heading(s).`});
+
+  const links = Array.from(doc.querySelectorAll("a[href]"));
+  const bad = /^\s*(click here|read more|learn more|here|more|link|this)\.?\s*$/i;
+  const vague = links.filter(a => bad.test(a.textContent) && !a.getAttribute("aria-label"));
+  if(links.length && vague.length) out.push({s:"warn",t:`${vague.length} vague link(s)`,d:"Use descriptive link text."});
+  else if(links.length) out.push({s:"pass",t:`${links.length} descriptive link(s)`,d:"Good."});
+
+  return out;
+}
+
+function a11yChecks(doc){
+  const out = [];
+  const imgs = doc.querySelectorAll("img");
+  const noAlt = Array.from(imgs).filter(i => !i.hasAttribute("alt"));
+  if(imgs.length === 0) out.push({s:"pass",t:"No images",d:"Nothing to check."});
+  else if(noAlt.length) out.push({s:"fail",t:`${noAlt.length} image(s) missing alt`,d:"Add alt=\"description\"."});
+  else out.push({s:"pass",t:`All ${imgs.length} image(s) have alt`,d:"Good."});
+
+  const inputs = doc.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]), textarea, select');
+  const unlabeled = Array.from(inputs).filter(i => {
+    const id = i.getAttribute("id");
+    const hasLabel = id && doc.querySelector(`label[for="${id}"]`);
+    const hasAria = i.hasAttribute("aria-label") || i.hasAttribute("aria-labelledby");
+    return !hasLabel && !hasAria;
+  });
+  if(inputs.length === 0) out.push({s:"pass",t:"No form inputs",d:""});
+  else if(unlabeled.length) out.push({s:"fail",t:`${unlabeled.length} input(s) unlabeled`,d:"Add <label>."});
+  else out.push({s:"pass",t:`All ${inputs.length} input(s) labeled`,d:"Good."});
+
+  const main = doc.querySelector("main");
+  if(!main) out.push({s:"warn",t:"No <main> landmark",d:"Wrap primary content in <main>."});
+  else out.push({s:"pass",t:"<main> landmark present",d:"Good."});
+
+  return out;
+}
+
+function perfChecks(doc, raw){
+  const out = [];
+  if(!/<!doctype\s+html/i.test(raw)) out.push({s:"fail",t:"Missing doctype",d:"Browsers use quirks mode."});
+  else out.push({s:"pass",t:"Doctype present",d:""});
+
+  const scripts = doc.querySelectorAll("script[src]");
+  if(scripts.length > 10) out.push({s:"warn",t:`${scripts.length} external scripts`,d:"Many scripts slow loading."});
+  else out.push({s:"pass",t:`${scripts.length} external script(s)`,d:""});
+
+  const headScripts = Array.from(doc.querySelectorAll("head script[src]")).filter(s => !s.hasAttribute("async") && !s.hasAttribute("defer"));
+  if(headScripts.length) out.push({s:"warn",t:`${headScripts.length} blocking script(s) in head`,d:"Add defer/async."});
+
+  const imgs = doc.querySelectorAll("img");
+  if(imgs.length > 20) out.push({s:"warn",t:`${imgs.length} images`,d:"Add loading=\"lazy\" below the fold."});
+
+  return out;
+}
+
+let lastAudit = null;  // kept so "Download PDF" can send it back to the server
+
+function render(url, html, meta){
+  const doc = parse(html);
+  const seo = seoChecks(doc);
+  const a11y = a11yChecks(doc);
+  const perf = perfChecks(doc, html);
+  const all = [...seo, ...a11y, ...perf];
+  const score = (arr) => arr.length ? Math.round(arr.reduce((n,c)=>n+(c.s==="pass"?1:c.s==="warn"?0.5:0),0)/arr.length*100) : 100;
+  const total = score(all);
+  const circ = 2 * Math.PI * 52;
+  lastAudit = {
+    url: url || "",
+    totalScore: total,
+    sections: [
+      { name: "SEO",            score: score(seo),  checks: seo },
+      { name: "Accessibility",  score: score(a11y), checks: a11y },
+      { name: "Best practices", score: score(perf), checks: perf },
+    ],
+  };
+
+  const section = (title, arr) => `
+    <section class="group">
+      <h2>${title} <span class="count">${arr.filter(c=>c.s==="pass").length}/${arr.length} passing</span></h2>
+      ${arr.map(c => `<div class="check"><span class="badge ${c.s}">${c.s}</span><div><h3>${c.t}</h3><p>${c.d}</p></div></div>`).join("")}
+    </section>`;
+
+  $("results").innerHTML = `
+    <div class="card" style="margin-top:1.25rem;">
+      <div class="tag">Audit · ${(url||"pasted HTML").replace(/</g,"&lt;")}${meta?` · ${meta}`:""}</div>
+      <div class="score-row">
+        <div class="ring">
+          <svg viewBox="0 0 120 120">
+            <circle class="track" cx="60" cy="60" r="52"></circle>
+            <circle class="fg" cx="60" cy="60" r="52" stroke-dasharray="${circ}" stroke-dashoffset="${circ*(1-total/100)}"></circle>
+          </svg>
+          <div class="num">${total}</div>
+        </div>
+        <div class="breakdown">
+          <div class="mini"><div class="k">SEO</div><div class="v">${score(seo)}</div></div>
+          <div class="mini"><div class="k">Accessibility</div><div class="v">${score(a11y)}</div></div>
+          <div class="mini"><div class="k">Best practices</div><div class="v">${score(perf)}</div></div>
+          <div class="mini"><div class="k">Checks</div><div class="v">${all.length}</div></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:1.25rem;">
+        <button class="primary" id="pdfBtn">Download PDF report</button>
+      </div>
+    </div>
+    ${section("SEO", seo)}
+    ${section("Accessibility", a11y)}
+    ${section("Best practices", perf)}
+  `;
+  document.getElementById("pdfBtn").addEventListener("click", downloadPdf);
+}
+
+async function downloadPdf(){
+  if(!lastAudit) return;
+  const btn = document.getElementById("pdfBtn");
+  btn.disabled = true; btn.textContent = "Generating…";
+  try {
+    const r = await fetch("/api/report", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(lastAudit),
+    });
+    if(!r.ok){
+      const err = await r.json().catch(() => ({error:"Server error"}));
+      throw new Error(err.error);
+    }
+    const blob = await r.blob();
+    const name = (lastAudit.url || "report").replace(/^https?:\/\//,"").replace(/[^a-z0-9.-]/gi,"_").slice(0,40);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `audit-${name}.pdf`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  } catch(e){
+    alert("Could not generate PDF: " + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "Download PDF report";
+  }
+}
+
+// ---------------- UI ----------------
+async function fetchAndAudit(){
+  const url = $("url").value.trim();
+  if(!url){ setStatus("Enter a URL first.", true); return; }
+  setStatus("Fetching…");
+  $("fetchBtn").disabled = true;
+  try {
+    const r = await fetch("/api/audit?url=" + encodeURIComponent(url));
+    const data = await r.json();
+    if(r.status === 429){
+      const reset = r.headers.get("RateLimit-Reset");
+      const hint = reset ? ` Resets in ${reset}s.` : "";
+      throw new Error(data.error + hint);
+    }
+    if(!r.ok) throw new Error(data.error || "Fetch failed");
+    $("html").value = data.html;
+    const remaining = r.headers.get("RateLimit-Remaining");
+    const quota = remaining !== null ? ` · ${remaining} audits left this window` : "";
+    setStatus(`Fetched ${Math.round(data.bytes/1024)}KB from ${data.url} (status ${data.status})${quota}.`);
+    render(data.url, data.html, `${Math.round(data.bytes/1024)}KB`);
+  } catch(e){
+    setStatus("Error: " + e.message, true);
+  } finally {
+    $("fetchBtn").disabled = false;
+  }
+}
+
+function setStatus(msg, err){
+  const s = $("status");
+  s.textContent = msg;
+  s.classList.toggle("err", !!err);
+}
+
+$("fetchBtn").addEventListener("click", fetchAndAudit);
+$("runBtn").addEventListener("click", () => {
+  const html = $("html").value.trim();
+  if(!html){ setStatus("Paste HTML in the box below first.", true); return; }
+  render($("url").value.trim(), html);
+});
+$("themeBtn").addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  document.documentElement.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
+});
+$("url").addEventListener("keydown", (e) => { if(e.key === "Enter") fetchAndAudit(); });
+</script>
+</body>
+</html>
